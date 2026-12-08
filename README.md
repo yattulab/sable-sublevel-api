@@ -1,18 +1,31 @@
 # Sable Sub-Level API
 
+[日本語](README.ja.md)
+
 A server-side NeoForge mod for Minecraft 1.21.1 that publishes every
-[Sable](https://modrinth.com/mod/sable) **sub-level** over HTTP, together with
+[Sable](https://modrinth.com/mod/sable) sub-level over HTTP, together with
 [BlueMap](https://modrinth.com/plugin/bluemap) web scripts that draw them on the map in real time,
 with BlueMap's own block textures.
+
+BlueMap renders its map tiles from the saved world, so the tiles can't follow sub-levels, which move
+independently of the terrain. The scripts draw each sub-level as a separate 3D model on top of the
+tiles and move it as the live positions come in.
+
+| Map tiles only | With the overlay |
+|---|---|
+| ![A dock on BlueMap with an empty berth](docs/images/overlay-off.jpg) | ![The same dock with a ship in the berth and its name label](docs/images/overlay-on.jpg) |
+
+The same dock on BlueMap. The map tiles show only the empty berth. The overlay adds the ship, drawn with
+BlueMap's textures, and its name label.
 
 Sable calls each separately simulated, movable chunk of blocks a *sub-level*. Ships, aircraft and cars
 built with [Create Aeronautics](https://modrinth.com/mod/create-aeronautics) are sub-levels, and so is
 anything else Sable simulates, for example blocks broken off with `/sable sub_level shatter`.
 
-- Server-side only; players don't need the mod.
+- Server-side only. Players don't need the mod.
 - No bundled libraries: the web server is the JDK's `com.sun.net.httpserver` and JSON comes from the
   Gson that ships with Minecraft. Sable is accessed through reflection.
-- Works without BlueMap too; you then get the JSON endpoints only.
+- Works without BlueMap too, with the JSON endpoints only.
 
 ## Endpoints
 
@@ -46,13 +59,13 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
   are rounded to 1/1000 block and rotations to 5 decimals, and the tiny jitter of parked sub-levels is
   ignored. While everything stands still, the stream only carries a short keep-alive comment every
   15 seconds, plus a refresh every 30 seconds to keep `lastSeen` current.
-- The overlay reconnects by itself, also after the server was down for a restart.
 - Each event is the complete list.
 - Each connection is served by its own (virtual) thread that always sends the newest list, so a slow
   client only delays itself and nothing piles up in server memory.
 - Responses are gzip-compressed for clients that accept it, the live stream included.
 - Model ids are hashes of the blocks, so `/sublevelModels/...` responses are marked immutable and can
-  be cached by browsers and CDNs forever.
+  be cached by browsers and CDNs for up to a year.
+- The map overlay reconnects by itself, also after the server was down for a restart.
 
 ## Installing
 
@@ -85,7 +98,7 @@ tunnel in front of port 8081), or browsers will block it.
 
 ## Map settings
 
-Everything goes into `sable-sublevels-config.js`; all of it is optional except the URL.
+Everything goes into `sable-sublevels-config.js`. All of it is optional except the URL.
 
 | Setting | Default | |
 |---|---|---|
@@ -94,15 +107,15 @@ Everything goes into `sable-sublevels-config.js`; all of it is optional except t
 | `SABLE_SUBLEVEL_NAMES_LABEL` | `Sable sub-level names` | Marker-menu entry of the name labels |
 | `SABLE_SUBLEVEL_LABEL_MAX_DISTANCE` | `4096` | Name labels are hidden beyond this distance |
 | `SABLE_SUBLEVELS_THROUGH_TERRAIN` | `false` | Draw sub-levels on top of the terrain |
-| `SABLE_SUBLEVEL_DIMENSION_OVERRIDES` | — | Map id → dimension, for maps whose dimension can't be guessed |
+| `SABLE_SUBLEVEL_DIMENSION_OVERRIDES` | (none) | Map id → dimension, for maps whose dimension can't be guessed |
 
 ### Using the overlay from another script
 
 `sublevels.js` exposes `window.SableSubLevelOverlay`:
 
-- `subscribe(callback)` — receive every live update without opening another connection.
-- `scene`, `animate()` — the Three.js scene and the per-frame pose interpolation.
-- `hostRendered` — the overlay draws itself after BlueMap every frame. A script that already renders
+- `subscribe(callback)`: receive every live update without opening another connection.
+- `scene`, `animate()`: the Three.js scene and the per-frame pose interpolation.
+- `hostRendered`: the overlay draws itself after BlueMap every frame. A script that already renders
   its own overlays can set this to `true`, call `animate()` and render `scene` in its own pass
   (for example before clearing the depth buffer for through-terrain overlays).
 
@@ -126,7 +139,7 @@ To rule the optimizations out when debugging, set `window.SABLE_SUBLEVEL_PRBM_OP
 
 ## Building
 
-JDK 21, then `./gradlew build`; the jar ends up in `build/libs/`. GitHub Actions builds every push and
+Install JDK 21 and run `./gradlew build`. The jar ends up in `build/libs/`. GitHub Actions builds every push and
 uploads a bundle with the jar and the BlueMap scripts.
 
 ## License
