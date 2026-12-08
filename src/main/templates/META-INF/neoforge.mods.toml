@@ -12,6 +12,10 @@ description='''${mod_description}'''
 # Server-only: it registers nothing, so clients don't need it and version mismatches don't matter.
 displayTest="IGNORE_ALL_VERSION"
 
+# Tells the tracker when a sub-level's blocks change (optional; see ServerLevelPlotMixin).
+[[mixins]]
+config="${mod_id}.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

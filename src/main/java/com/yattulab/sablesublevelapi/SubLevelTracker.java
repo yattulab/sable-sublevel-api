@@ -42,7 +42,12 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class SubLevelTracker {
-    private static final long MODEL_REFRESH_INTERVAL_MS = 30_000L;
+    /** Without the block-change hook, re-read every sub-level's blocks this often. */
+    private static final long MODEL_REFRESH_WITHOUT_HOOK_MS = 30_000L;
+    /** With the hook, still re-read now and then, in case a change was missed. */
+    private static final long MODEL_REFRESH_WITH_HOOK_MS = 600_000L;
+    /** A sub-level that keeps changing (a door, a lamp) is re-read at most this often. */
+    private static final long MODEL_MIN_REBUILD_MS = 2_000L;
     /** Last known state of every sub-level, so unloaded ones stay on the map. */
     private static final String REGISTRY_FILE = "sablesublevelapi-sublevels.json";
     /** Publish at least this often even when nothing moved, so lastSeen stays fresh. */
@@ -358,18 +363,32 @@ public final class SubLevelTracker {
             UUID id,
             long now
     ) throws Exception {
+        Object plot = invoke(subLevel, "getPlot");
         CachedModel cached = modelCache.get(id);
-        if (cached != null && now < cached.rebuildAfter) {
+        if (cached != null && !needsRebuild(plot, cached, now)) {
             return cached.model;
         }
 
-        SubLevelModelData model = buildModel(level, subLevel);
-        modelCache.put(id, new CachedModel(model, now + MODEL_REFRESH_INTERVAL_MS));
+        // Block changes and this read both happen on the server thread, so nothing
+        // can change in between; clear the mark only once the read succeeded.
+        SubLevelModelData model = buildModel(plot, subLevel);
+        SubLevelChanges.clear(plot);
+        modelCache.put(id, new CachedModel(model, now));
         return model;
     }
 
-    private static SubLevelModelData buildModel(ServerLevel level, Object subLevel) throws Exception {
-        Object plot = invoke(subLevel, "getPlot");
+    private static boolean needsRebuild(Object plot, CachedModel cached, long now) {
+        long age = now - cached.builtAt;
+        if (!SubLevelChanges.isHookActive()) {
+            return age >= MODEL_REFRESH_WITHOUT_HOOK_MS;
+        }
+        if (SubLevelChanges.isChanged(plot)) {
+            return age >= MODEL_MIN_REBUILD_MS;
+        }
+        return age >= MODEL_REFRESH_WITH_HOOK_MS;
+    }
+
+    private static SubLevelModelData buildModel(Object plot, Object subLevel) throws Exception {
         BlockPos center = (BlockPos) invoke(plot, "getCenterBlock");
 
         Object pose = invoke(subLevel, "logicalPose");
@@ -708,6 +727,6 @@ public final class SubLevelTracker {
         return result;
     }
 
-    private record CachedModel(SubLevelModelData model, long rebuildAfter) {
+    private record CachedModel(SubLevelModelData model, long builtAt) {
     }
 }

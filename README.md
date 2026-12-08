@@ -60,6 +60,9 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
   ignored. While everything stands still, the stream only carries a short keep-alive comment every
   15 seconds, plus a refresh every 30 seconds to keep `lastSeen` current.
 - Each event is the complete list.
+- A sub-level's blocks are read again only when one of them changes. Sable reports block changes to the
+  mod through a small mixin. If that hook can't be installed (for example after Sable renamed the method),
+  the blocks are read again every 30 seconds instead.
 - Each connection is served by its own (virtual) thread that always sends the newest list, so a slow
   client only delays itself and nothing piles up in server memory.
 - Responses are gzip-compressed for clients that accept it, the live stream included.
