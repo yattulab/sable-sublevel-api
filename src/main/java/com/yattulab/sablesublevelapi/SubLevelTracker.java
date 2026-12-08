@@ -377,9 +377,9 @@ public final class SubLevelTracker {
 
         boolean changeDriven = cached != null && SubLevelChanges.isHookActive() && SubLevelChanges.isChanged(plot);
         long nextWait = MODEL_MIN_REBUILD_MS;
-        if (changeDriven && cached.changeDriven && now - cached.builtAt <= cached.wait * 2) {
+        if (changeDriven && cached.changeDriven && now - cached.builtAt <= cached.retryAfterChange * 2) {
             // Changed again right after the last change-driven re-read: back off.
-            nextWait = Math.min(cached.wait * 2, MODEL_MAX_REBUILD_MS);
+            nextWait = Math.min(cached.retryAfterChange * 2, MODEL_MAX_REBUILD_MS);
         }
 
         // Block changes and this read both happen on the server thread, so nothing
@@ -396,7 +396,7 @@ public final class SubLevelTracker {
             return age >= MODEL_REFRESH_WITHOUT_HOOK_MS;
         }
         if (SubLevelChanges.isChanged(plot)) {
-            return age >= cached.wait;
+            return age >= cached.retryAfterChange;
         }
         return age >= MODEL_REFRESH_WITH_HOOK_MS;
     }
@@ -741,9 +741,9 @@ public final class SubLevelTracker {
     }
 
     /**
-     * @param wait         how long a change has to wait before the next re-read
-     * @param changeDriven whether this read was caused by a block change
+     * @param retryAfterChange how long a change has to wait before the next re-read
+     * @param changeDriven     whether this read was caused by a block change
      */
-    private record CachedModel(SubLevelModelData model, long builtAt, long wait, boolean changeDriven) {
+    private record CachedModel(SubLevelModelData model, long builtAt, long retryAfterChange, boolean changeDriven) {
     }
 }
