@@ -52,17 +52,33 @@ public class SubLevelData {
         lastSeen = source.lastSeen;
     }
 
-    /** True if everything except lastSeen is equal. */
+    // Changes smaller than this are physics jitter, not movement. Values are
+    // already rounded; the margin also absorbs values flipping at a rounding edge.
+    private static final double POSITION_EPSILON = 0.0025; // blocks
+    private static final double ROTATION_EPSILON = 0.00003; // quaternion component
+    private static final double SCALE_EPSILON = 0.0003;
+
+    /** True if nothing but lastSeen and sub-visible jitter differs. */
     public boolean sameStateAs(SubLevelData other) {
         return other != null
                 && Objects.equals(id, other.id)
                 && Objects.equals(dimension, other.dimension)
                 && Objects.equals(name, other.name)
                 && Objects.equals(modelId, other.modelId)
-                && x == other.x && y == other.y && z == other.z
-                && quaternionX == other.quaternionX && quaternionY == other.quaternionY
-                && quaternionZ == other.quaternionZ && quaternionW == other.quaternionW
-                && scaleX == other.scaleX && scaleY == other.scaleY && scaleZ == other.scaleZ
-                && loaded == other.loaded;
+                && loaded == other.loaded
+                && near(x, other.x, POSITION_EPSILON)
+                && near(y, other.y, POSITION_EPSILON)
+                && near(z, other.z, POSITION_EPSILON)
+                && near(quaternionX, other.quaternionX, ROTATION_EPSILON)
+                && near(quaternionY, other.quaternionY, ROTATION_EPSILON)
+                && near(quaternionZ, other.quaternionZ, ROTATION_EPSILON)
+                && near(quaternionW, other.quaternionW, ROTATION_EPSILON)
+                && near(scaleX, other.scaleX, SCALE_EPSILON)
+                && near(scaleY, other.scaleY, SCALE_EPSILON)
+                && near(scaleZ, other.scaleZ, SCALE_EPSILON);
+    }
+
+    private static boolean near(double a, double b, double epsilon) {
+        return Math.abs(a - b) <= epsilon;
     }
 }

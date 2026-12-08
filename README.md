@@ -42,9 +42,10 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
 
 ### How the live stream behaves
 
-- An event is only sent when something changed (a position, a name, loading or unloading). While
-  everything stands still, the stream only carries a short keep-alive comment every 15 seconds, plus a
-  refresh at most every 5 seconds to keep `lastSeen` current.
+- An event is only sent when something changed (a position, a name, loading or unloading). Positions
+  are rounded to 1/1000 block and rotations to 5 decimals, and the tiny jitter of parked sub-levels is
+  ignored. While everything stands still, the stream only carries a short keep-alive comment every
+  15 seconds, plus a refresh at most every 5 seconds to keep `lastSeen` current.
 - Each event is the complete list.
 - Each connection is served by its own (virtual) thread that always sends the newest list, so a slow
   client only delays itself and nothing piles up in server memory.

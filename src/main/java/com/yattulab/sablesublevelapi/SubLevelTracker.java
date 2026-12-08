@@ -306,18 +306,21 @@ public final class SubLevelTracker {
         data.name = name == null ? null : String.valueOf(name);
         data.modelId = modelId;
 
-        data.x = component(position, "x");
-        data.y = component(position, "y");
-        data.z = component(position, "z");
+        // Rounded to what a map can show (1/1000 block, ~0.001° of rotation).
+        // Shorter JSON, and the physics engine's sub-millimetre jitter on parked
+        // sub-levels no longer counts as movement.
+        data.x = round(component(position, "x"), 1e3);
+        data.y = round(component(position, "y"), 1e3);
+        data.z = round(component(position, "z"), 1e3);
 
-        data.quaternionX = component(orientation, "x");
-        data.quaternionY = component(orientation, "y");
-        data.quaternionZ = component(orientation, "z");
-        data.quaternionW = component(orientation, "w");
+        data.quaternionX = round(component(orientation, "x"), 1e5);
+        data.quaternionY = round(component(orientation, "y"), 1e5);
+        data.quaternionZ = round(component(orientation, "z"), 1e5);
+        data.quaternionW = round(component(orientation, "w"), 1e5);
 
-        data.scaleX = component(scale, "x");
-        data.scaleY = component(scale, "y");
-        data.scaleZ = component(scale, "z");
+        data.scaleX = round(component(scale, "x"), 1e4);
+        data.scaleY = round(component(scale, "y"), 1e4);
+        data.scaleZ = round(component(scale, "z"), 1e4);
 
         data.loaded = true;
         data.lastSeen = now;
@@ -659,6 +662,10 @@ public final class SubLevelTracker {
         }
 
         return best.invoke(target, args);
+    }
+
+    private static double round(double value, double scale) {
+        return Double.isFinite(value) ? Math.rint(value * scale) / scale : value;
     }
 
     private static double component(Object vector, String methodName) throws Exception {
