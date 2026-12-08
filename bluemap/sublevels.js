@@ -774,13 +774,26 @@
             });
         };
 
-        // EventSource reconnects by itself; this only reports it.
+        source.onopen = () => {
+            retryDelay = 1000;
+        };
+
+        // EventSource retries a dropped connection by itself, but gives up for
+        // good after an error response (e.g. a 502 from a proxy while the
+        // Minecraft server restarts). Start over in that case, backing off.
         source.onerror = () => {
-            console.warn("[SableSubLevels] live stream interrupted, reconnecting");
+            if (source.readyState !== EventSource.CLOSED) {
+                console.warn("[SableSubLevels] live stream interrupted, reconnecting");
+                return;
+            }
+            console.warn(`[SableSubLevels] live stream closed, retrying in ${retryDelay / 1000}s`);
+            setTimeout(connect, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 30000);
         };
 
         return source;
     }
+    let retryDelay = 1000;
 
     // Draw the overlay after BlueMap has drawn the map, every frame, unless a
     // host script has taken over (hostRendered = true).

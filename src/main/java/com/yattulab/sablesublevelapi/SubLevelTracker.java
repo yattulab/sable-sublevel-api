@@ -46,7 +46,7 @@ public final class SubLevelTracker {
     /** Last known state of every sub-level, so unloaded ones stay on the map. */
     private static final String REGISTRY_FILE = "sablesublevelapi-sublevels.json";
     /** Publish at least this often even when nothing moved, so lastSeen stays fresh. */
-    private static final long MAX_SNAPSHOT_AGE_MS = 5_000L;
+    private static final long MAX_SNAPSHOT_AGE_MS = 30_000L;
 
     private static volatile List<SubLevelData> snapshot = List.of();
     private static long snapshotPublishedAt;
