@@ -62,7 +62,9 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
 - Each event is the complete list.
 - A sub-level's blocks are read again only when one of them changes. Sable reports block changes to the
   mod through a small mixin. If that hook can't be installed (for example after Sable renamed the method),
-  the blocks are read again every 30 seconds instead.
+  the blocks are read again every 30 seconds instead. A sub-level whose blocks keep changing (a blinking
+  lamp, a redstone clock) is read again at most every 2 seconds at first, and the wait doubles up to
+  30 seconds while the changes go on.
 - Each connection is served by its own (virtual) thread that always sends the newest list, so a slow
   client only delays itself and nothing piles up in server memory.
 - Responses are gzip-compressed for clients that accept it, the live stream included.

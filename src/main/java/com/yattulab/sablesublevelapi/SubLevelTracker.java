@@ -46,8 +46,14 @@ public final class SubLevelTracker {
     private static final long MODEL_REFRESH_WITHOUT_HOOK_MS = 30_000L;
     /** With the hook, still re-read now and then, in case a change was missed. */
     private static final long MODEL_REFRESH_WITH_HOOK_MS = 600_000L;
-    /** A sub-level that keeps changing (a door, a lamp) is re-read at most this often. */
+    /** After a change, a sub-level is re-read this soon at the earliest... */
     private static final long MODEL_MIN_REBUILD_MS = 2_000L;
+    /**
+     * ...and if it keeps changing (a blinking lamp, a redstone clock), the wait
+     * doubles with every change-driven re-read up to this, so such a sub-level
+     * costs no more than without the hook.
+     */
+    private static final long MODEL_MAX_REBUILD_MS = 30_000L;
     /** Last known state of every sub-level, so unloaded ones stay on the map. */
     private static final String REGISTRY_FILE = "sablesublevelapi-sublevels.json";
     /** Publish at least this often even when nothing moved, so lastSeen stays fresh. */
@@ -369,11 +375,18 @@ public final class SubLevelTracker {
             return cached.model;
         }
 
+        boolean changeDriven = cached != null && SubLevelChanges.isHookActive() && SubLevelChanges.isChanged(plot);
+        long nextWait = MODEL_MIN_REBUILD_MS;
+        if (changeDriven && cached.changeDriven && now - cached.builtAt <= cached.wait * 2) {
+            // Changed again right after the last change-driven re-read: back off.
+            nextWait = Math.min(cached.wait * 2, MODEL_MAX_REBUILD_MS);
+        }
+
         // Block changes and this read both happen on the server thread, so nothing
         // can change in between; clear the mark only once the read succeeded.
         SubLevelModelData model = buildModel(plot, subLevel);
         SubLevelChanges.clear(plot);
-        modelCache.put(id, new CachedModel(model, now));
+        modelCache.put(id, new CachedModel(model, now, nextWait, changeDriven));
         return model;
     }
 
@@ -383,7 +396,7 @@ public final class SubLevelTracker {
             return age >= MODEL_REFRESH_WITHOUT_HOOK_MS;
         }
         if (SubLevelChanges.isChanged(plot)) {
-            return age >= MODEL_MIN_REBUILD_MS;
+            return age >= cached.wait;
         }
         return age >= MODEL_REFRESH_WITH_HOOK_MS;
     }
@@ -727,6 +740,10 @@ public final class SubLevelTracker {
         return result;
     }
 
-    private record CachedModel(SubLevelModelData model, long builtAt) {
+    /**
+     * @param wait         how long a change has to wait before the next re-read
+     * @param changeDriven whether this read was caused by a block change
+     */
+    private record CachedModel(SubLevelModelData model, long builtAt, long wait, boolean changeDriven) {
     }
 }

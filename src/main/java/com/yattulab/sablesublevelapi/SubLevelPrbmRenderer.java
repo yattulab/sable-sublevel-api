@@ -43,7 +43,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class SubLevelPrbmRenderer {
     private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
     private static final List<BmMap> MAPS = new CopyOnWriteArrayList<>();
-    private static final Map<String, byte[]> CACHE = new ConcurrentHashMap<>();
+    /**
+     * Built PRBMs by model id, least recently used dropped first. A sub-level whose
+     * blocks keep changing gets a new model id each time, so without a limit this
+     * would grow for as long as the server runs.
+     */
+    private static final PrbmCache CACHE = new PrbmCache(1024, 64L * 1024 * 1024);
     private static final Object RENDER_LOCK = new Object();
 
     private SubLevelPrbmRenderer() {
@@ -323,6 +328,41 @@ public final class SubLevelPrbmRenderer {
             return (((long) (x + OFFSET) & MASK) << 42)
                     | (((long) (y + OFFSET) & MASK) << 21)
                     | ((long) (z + OFFSET) & MASK);
+        }
+    }
+
+    /** Small LRU cache bounded by entry count and total size. */
+    private static final class PrbmCache {
+        private final int maxEntries;
+        private final long maxBytes;
+        private long bytes;
+        private final java.util.LinkedHashMap<String, byte[]> entries = new java.util.LinkedHashMap<>(64, 0.75f, true);
+
+        PrbmCache(int maxEntries, long maxBytes) {
+            this.maxEntries = maxEntries;
+            this.maxBytes = maxBytes;
+        }
+
+        synchronized byte[] get(String key) {
+            return entries.get(key);
+        }
+
+        synchronized void put(String key, byte[] value) {
+            byte[] previous = entries.put(key, value);
+            if (previous != null) bytes -= previous.length;
+            bytes += value.length;
+            var oldest = entries.entrySet().iterator();
+            while ((entries.size() > maxEntries || bytes > maxBytes) && oldest.hasNext()) {
+                var entry = oldest.next();
+                if (entry.getKey().equals(key)) continue; // keep the one just added
+                bytes -= entry.getValue().length;
+                oldest.remove();
+            }
+        }
+
+        synchronized void clear() {
+            entries.clear();
+            bytes = 0;
         }
     }
 }
