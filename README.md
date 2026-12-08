@@ -128,3 +128,8 @@ To rule the optimizations out when debugging, set `window.SABLE_SUBLEVEL_PRBM_OP
 
 JDK 21, then `./gradlew build`; the jar ends up in `build/libs/`. GitHub Actions builds every push and
 uploads a bundle with the jar and the BlueMap scripts.
+
+## License
+
+[Apache License 2.0](LICENSE). The Gradle build files are based on the NeoForge mod template, which is
+MIT-licensed (see [TEMPLATE_LICENSE.txt](TEMPLATE_LICENSE.txt)).
