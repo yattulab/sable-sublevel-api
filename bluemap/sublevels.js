@@ -798,12 +798,18 @@
     // BlueMap only redraws the map while something changes. Moving sub-levels
     // need a fresh frame every time, or the overlay would smear over old frames,
     // so report "changed just now" while there is something of ours to show.
+    // Another overlay script may already have hooked this property; chain to it.
     try {
-        let lastRedrawChange = mapViewer.lastRedrawChange;
+        const previous = Object.getOwnPropertyDescriptor(mapViewer, "lastRedrawChange");
+        let stored = mapViewer.lastRedrawChange;
+        const read = () => previous?.get ? previous.get.call(mapViewer) : stored;
         Object.defineProperty(mapViewer, "lastRedrawChange", {
             configurable: true,
-            get: () => (toggle.visible && objects.size > 0) ? Date.now() : lastRedrawChange,
-            set: value => { lastRedrawChange = value; },
+            get: () => (toggle.visible && objects.size > 0) ? Date.now() : read(),
+            set: value => {
+                if (previous?.set) previous.set.call(mapViewer, value);
+                else stored = value;
+            },
         });
     } catch (error) {
         console.warn("[SableSubLevels] could not keep BlueMap redrawing", error);
