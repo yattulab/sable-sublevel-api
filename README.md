@@ -37,7 +37,7 @@ Default port: `8081`.
 | `GET /sublevelsLive` | The same list as Server-Sent Events, sent whenever it changes |
 | `GET /sublevelModels/{modelId}` | The blocks of a sub-level (JSON) |
 | `GET /sublevelModels/{modelId}.prbm?dimension=...` | The same model as BlueMap PRBM geometry (needs BlueMap) |
-| `GET /status` | Version, counts and traffic counters |
+| `GET /status` | Version, counts, traffic counters and whether the block-change hook is active (`blockChangeHook`) |
 
 Example entry of `/sublevels`:
 

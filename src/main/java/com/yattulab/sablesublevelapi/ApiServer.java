@@ -190,6 +190,7 @@ final class ApiServer {
         body.put("uptimeSeconds", (System.currentTimeMillis() - startedAt) / 1000);
         body.put("sableAvailable", SubLevelTracker.isSableAvailable());
         body.put("bluemapReady", SubLevelPrbmRenderer.isReady());
+        body.put("blockChangeHook", SubLevelChanges.isHookActive());
         body.put("subLevels", list.size());
         body.put("loadedSubLevels", list.stream().filter(s -> s.loaded).count());
         body.put("liveClients", liveClients.get());

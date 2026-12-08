@@ -28,7 +28,7 @@ Sable は別々に物理演算されて動くブロックのまとまりを sub-
 | `GET /sublevelsLive` | 同じ一覧を Server-Sent Events で、変わるたびに送る |
 | `GET /sublevelModels/{modelId}` | sub-level のブロック（JSON） |
 | `GET /sublevelModels/{modelId}.prbm?dimension=...` | 同じモデルを BlueMap の PRBM 形式の立体データにしたもの（BlueMap が必要） |
-| `GET /status` | バージョン、件数、通信量のカウンター |
+| `GET /status` | バージョン、件数、通信量のカウンター、ブロックの変化を受け取る仕組みが動いているか（`blockChangeHook`） |
 
 `/sublevels` の1件の例です。
 
