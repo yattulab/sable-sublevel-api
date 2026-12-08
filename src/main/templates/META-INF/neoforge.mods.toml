@@ -1,0 +1,43 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/yattulab/sable-sublevel-api/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+# Server-only: it registers nothing, so clients don't need it and version mismatches don't matter.
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Without Sable the sub-level list simply stays empty.
+[[dependencies.${mod_id}]]
+    modId="sable"
+    type="optional"
+    versionRange="[2.0.0,)"
+    ordering="NONE"
+    side="SERVER"
+
+# Without BlueMap only the JSON endpoints work (no .prbm models).
+[[dependencies.${mod_id}]]
+    modId="bluemap"
+    type="optional"
+    versionRange="[5.7,)"
+    ordering="NONE"
+    side="SERVER"
