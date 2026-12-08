@@ -48,6 +48,14 @@ public final class SubLevelTracker {
     /** Publish at least this often even when nothing moved, so lastSeen stays fresh. */
     private static final long MAX_SNAPSHOT_AGE_MS = 30_000L;
 
+    /** Writes the registry file off the server thread, one write at a time. */
+    private static final java.util.concurrent.ExecutorService SAVE_THREAD =
+            java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "sablesublevelapi-save");
+                thread.setDaemon(true);
+                return thread;
+            });
+
     private static volatile List<SubLevelData> snapshot = List.of();
     private static long snapshotPublishedAt;
     private static volatile Map<String, SubLevelModelData> modelSnapshot = Map.of();
@@ -148,9 +156,12 @@ public final class SubLevelTracker {
                     knownModels.put(model.id, model);
 
                     SubLevelData data = readSubLevelData(level, subLevel, id, model.id, now);
-                    knownSubLevels.put(id, data);
+                    SubLevelData previous = knownSubLevels.put(id, data);
                     liveIds.add(id);
-                    changed = true;
+                    // A fresh lastSeen alone is not worth rewriting the registry file for.
+                    if (!data.sameStateAs(previous)) {
+                        changed = true;
+                    }
                 } catch (Exception | LinkageError e) {
                     SableSubLevelApiMod.LOGGER.debug(
                             "Failed to inspect one Sable sub-level",
@@ -170,6 +181,10 @@ public final class SubLevelTracker {
         if (changed) {
             dirty = true;
             cleanupUnusedModels();
+        }
+        // Cheap: the list object is only replaced when something visible changed,
+        // or every MAX_SNAPSHOT_AGE_MS to refresh lastSeen.
+        if (changed || !liveIds.isEmpty()) {
             publishSnapshots();
         }
     }
@@ -186,50 +201,60 @@ public final class SubLevelTracker {
         return sableAvailable;
     }
 
-    public static void save() {
-        if (!dirty || registryPath == null) {
+    /**
+     * Writes the registry file if something changed since the last write.
+     * The lists are copied on the calling (server) thread; turning them into
+     * JSON and writing the file happens on a background thread, so the server
+     * tick never waits for the disk.
+     *
+     * @param force write even if nothing changed (used when the server stops,
+     *              so the latest lastSeen values are kept)
+     */
+    public static void save(boolean force) {
+        if ((!dirty && !force) || registryPath == null) {
             return;
         }
 
+        List<SubLevelData> subLevels = knownSubLevels.values()
+                .stream()
+                .map(SubLevelData::new)
+                .sorted(Comparator.comparing(data -> data.id.toString()))
+                .toList();
+        subLevels.forEach(data -> data.loaded = false);
+
+        List<SubLevelModelData> models = knownModels.values()
+                .stream()
+                .sorted(Comparator.comparing(model -> model.id))
+                .toList();
+
+        dirty = false;
+        Path target = registryPath;
+        SAVE_THREAD.execute(() -> writeRegistry(target, new SubLevelRegistryData(subLevels, models)));
+    }
+
+    /** Waits for pending writes; call when the server stops. */
+    public static void flush() {
         try {
-            Files.createDirectories(registryPath.getParent());
-
-            List<SubLevelData> subLevels = knownSubLevels.values()
-                    .stream()
-                    .map(SubLevelData::new)
-                    .sorted(Comparator.comparing(data -> data.id.toString()))
-                    .toList();
-
-            subLevels.forEach(data -> data.loaded = false);
-
-            List<SubLevelModelData> models = knownModels.values()
-                    .stream()
-                    .sorted(Comparator.comparing(model -> model.id))
-                    .toList();
-
-            Path tempPath = registryPath.resolveSibling(registryPath.getFileName() + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(tempPath, StandardCharsets.UTF_8)) {
-                Json.PRETTY.toJson(new SubLevelRegistryData(subLevels, models), writer);
-            }
-
-            try {
-                Files.move(
-                        tempPath,
-                        registryPath,
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE
-                );
-            } catch (IOException atomicMoveUnsupported) {
-                Files.move(tempPath, registryPath, StandardCopyOption.REPLACE_EXISTING);
-            }
-
-            dirty = false;
+            SAVE_THREAD.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
-            SableSubLevelApiMod.LOGGER.error(
-                    "Failed to write the sub-level registry {}",
-                    registryPath,
-                    e
-            );
+            SableSubLevelApiMod.LOGGER.warn("Timed out waiting for the sub-level registry to be written", e);
+        }
+    }
+
+    private static void writeRegistry(Path target, SubLevelRegistryData registry) {
+        try {
+            Files.createDirectories(target.getParent());
+            Path tempPath = target.resolveSibling(target.getFileName() + ".tmp");
+            try (Writer writer = Files.newBufferedWriter(tempPath, StandardCharsets.UTF_8)) {
+                Json.PRETTY.toJson(registry, writer);
+            }
+            try {
+                Files.move(tempPath, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException atomicMoveUnsupported) {
+                Files.move(tempPath, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            SableSubLevelApiMod.LOGGER.error("Failed to write the sub-level registry {}", target, e);
         }
     }
 
@@ -630,44 +655,43 @@ public final class SubLevelTracker {
         );
     }
 
-    private static Object invoke(Object target, String methodName, Object... args) throws Exception {
-        Method best = null;
+    /**
+     * Public no-argument methods found by name, per class. Sable is only reached
+     * through reflection; looking each method up once instead of scanning
+     * getMethods() on every call keeps the per-tick cost low.
+     */
+    private static final ClassValue<java.util.concurrent.ConcurrentHashMap<String, Method>> METHODS =
+            new ClassValue<>() {
+                @Override
+                protected java.util.concurrent.ConcurrentHashMap<String, Method> computeValue(Class<?> type) {
+                    return new java.util.concurrent.ConcurrentHashMap<>();
+                }
+            };
 
-        for (Method method : target.getClass().getMethods()) {
-            if (!method.getName().equals(methodName)) continue;
-            if (method.getParameterCount() != args.length) continue;
-
-            Class<?>[] parameterTypes = method.getParameterTypes();
-            boolean compatible = true;
-
-            for (int i = 0; i < parameterTypes.length; i++) {
-                Object arg = args[i];
-                if (arg == null) continue;
-                if (!parameterTypes[i].isAssignableFrom(arg.getClass())) {
-                    compatible = false;
+    /** Calls a public no-argument method by name. */
+    private static Object invoke(Object target, String methodName) throws Exception {
+        Class<?> type = target.getClass();
+        Method method = METHODS.get(type).get(methodName);
+        if (method == null) {
+            for (Method candidate : type.getMethods()) {
+                if (candidate.getName().equals(methodName) && candidate.getParameterCount() == 0) {
+                    method = candidate;
                     break;
                 }
             }
-
-            if (compatible) {
-                best = method;
-                break;
+            if (method == null) {
+                throw new NoSuchMethodException(type.getName() + "#" + methodName + "()");
             }
+            METHODS.get(type).put(methodName, method);
         }
-
-        if (best == null) {
-            throw new NoSuchMethodException(
-                    target.getClass().getName() + "#" + methodName
-            );
-        }
-
-        return best.invoke(target, args);
+        return method.invoke(target);
     }
 
     private static double round(double value, double scale) {
-        return Double.isFinite(value) ? Math.rint(value * scale) / scale : value;
+        return Math.rint(value * scale) / scale;
     }
 
+    /** Reads one coordinate; rejects NaN and infinity, which browsers can't parse as JSON. */
     private static double component(Object vector, String methodName) throws Exception {
         Object value = invoke(vector, methodName);
         if (!(value instanceof Number number)) {
@@ -675,7 +699,13 @@ public final class SubLevelTracker {
                     vector.getClass().getName() + "#" + methodName + " did not return a number"
             );
         }
-        return number.doubleValue();
+        double result = number.doubleValue();
+        if (!Double.isFinite(result)) {
+            throw new IllegalStateException(
+                    vector.getClass().getName() + "#" + methodName + " returned " + result
+            );
+        }
+        return result;
     }
 
     private record CachedModel(SubLevelModelData model, long rebuildAfter) {

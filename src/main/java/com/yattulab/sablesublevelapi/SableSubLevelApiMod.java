@@ -22,7 +22,7 @@ public final class SableSubLevelApiMod {
 
     // 20 TPS / 4 = 5 snapshots per second.
     private static final int SNAPSHOT_EVERY_TICKS = 4;
-    // Write the last-known positions to disk every 5 seconds.
+    // Check every 5 seconds whether the last-known positions need writing to disk.
     private static final int SAVE_EVERY_TICKS = 100;
 
     private final String version;
@@ -71,12 +71,13 @@ public final class SableSubLevelApiMod {
             SubLevelTracker.update(event.getServer());
         }
         if (tick % SAVE_EVERY_TICKS == 0) {
-            SubLevelTracker.save();
+            SubLevelTracker.save(false);
         }
     }
 
     private void serverStopping(ServerStoppingEvent event) {
-        SubLevelTracker.save();
+        SubLevelTracker.save(true);
+        SubLevelTracker.flush();
         if (apiServer != null) {
             apiServer.stop();
             apiServer = null;

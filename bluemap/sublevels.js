@@ -231,7 +231,7 @@
                 const model = { kind: "prbm", geometry };
                 modelCache.set(modelId, model);
 
-                console.log(
+                console.debug(
                     `[SableSubLevels] textured PRBM loaded: ${modelId}`
                 );
                 return model;
@@ -490,7 +490,7 @@
             try {
                 model.optimization = optimizePrbmGeometry(model.geometry, material);
                 const info = model.optimization;
-                console.info(
+                console.debug(
                     "[SableSubLevels] PRBM groups: " + info.before + " → " + info.after +
                     " (" + (info.before - info.after) + " saved;" +
                     " " + info.transparentGroups + " transparent groups)" +
@@ -783,7 +783,7 @@
         // Minecraft server restarts). Start over in that case, backing off.
         source.onerror = () => {
             if (source.readyState !== EventSource.CLOSED) {
-                console.warn("[SableSubLevels] live stream interrupted, reconnecting");
+                console.debug("[SableSubLevels] live stream interrupted, reconnecting");
                 return;
             }
             console.warn(`[SableSubLevels] live stream closed, retrying in ${retryDelay / 1000}s`);
@@ -867,7 +867,7 @@
 
         if (diagnostic !== lastDiagnostic) {
             lastDiagnostic = diagnostic;
-            console.log(
+            console.debug(
                 "[SableSubLevels] map identities:",
                 currentMapIdentities(),
                 "dimension:",

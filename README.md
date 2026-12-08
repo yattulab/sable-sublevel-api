@@ -81,6 +81,16 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
 If BlueMap is served over HTTPS, the API has to be reachable over HTTPS as well (a reverse proxy or a
 tunnel in front of port 8081), or browsers will block it.
 
+## Access
+
+The API has no authentication. Anyone who can reach the port can read the position, name and blocks of
+every sub-level. That is what lets a public map show them. If your map is not public, keep the port
+private as well: for example, set `serverHost` to `127.0.0.1` and put a reverse proxy with
+authentication in front of it, or close the port with a firewall.
+
+The live stream limits connections per address (`maxLiveClientsPerIp`). Behind a proxy, enable
+`trustProxyHeaders` so that the limit counts the real client addresses instead of the proxy's.
+
 ## Config
 
 `config/sablesublevelapi-common.toml`

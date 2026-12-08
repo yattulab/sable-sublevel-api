@@ -52,7 +52,7 @@ final class ApiServer {
     private volatile boolean running = true;
 
     private final AtomicInteger liveClients = new AtomicInteger();
-    private final Map<String, AtomicInteger> liveClientsByAddress = new ConcurrentHashMap<>();
+    private final Map<String, Integer> liveClientsByAddress = new ConcurrentHashMap<>();
     private final AtomicLong bytesSent = new AtomicLong();
     private final AtomicLong liveEventsSent = new AtomicLong();
     private final AtomicLong liveBytesSent = new AtomicLong();
@@ -90,14 +90,16 @@ final class ApiServer {
 
     private void subLevelsLive(HttpExchange exchange) throws IOException {
         String address = clientAddress(exchange);
-        AtomicInteger fromAddress = liveClientsByAddress.computeIfAbsent(address, a -> new AtomicInteger());
-        if (liveClients.incrementAndGet() > settings.maxLiveClients()) {
-            release(address, fromAddress);
+        // Count first, then check, so concurrent connections can't slip past a limit.
+        int total = liveClients.incrementAndGet();
+        int fromAddress = liveClientsByAddress.merge(address, 1, Integer::sum);
+        if (total > settings.maxLiveClients()) {
+            release(address);
             sendJson(exchange, 503, Map.of("error", "too many live connections"));
             return;
         }
-        if (fromAddress.incrementAndGet() > settings.maxLiveClientsPerIp()) {
-            release(address, fromAddress);
+        if (fromAddress > settings.maxLiveClientsPerIp()) {
+            release(address);
             sendJson(exchange, 429, Map.of("error", "too many live connections from this address"));
             return;
         }
@@ -139,7 +141,7 @@ final class ApiServer {
         } catch (IOException | InterruptedException closed) {
             // client went away or the server is stopping
         } finally {
-            release(address, fromAddress);
+            release(address);
         }
     }
 
@@ -224,11 +226,10 @@ final class ApiServer {
         return new byte[][]{lastJson, lastJsonGzip};
     }
 
-    private void release(String address, AtomicInteger fromAddress) {
+    private void release(String address) {
         liveClients.decrementAndGet();
-        if (fromAddress.decrementAndGet() <= 0) {
-            liveClientsByAddress.remove(address, fromAddress);
-        }
+        // Atomically count down and drop the entry at zero.
+        liveClientsByAddress.computeIfPresent(address, (key, count) -> count <= 1 ? null : count - 1);
     }
 
     private String clientAddress(HttpExchange exchange) {
@@ -267,7 +268,11 @@ final class ApiServer {
         for (String pair : query.split("&")) {
             int eq = pair.indexOf('=');
             if (eq > 0 && pair.substring(0, eq).equals(key)) {
-                return URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+                try {
+                    return URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException malformed) {
+                    return null; // e.g. a stray "%"; treat the parameter as missing
+                }
             }
         }
         return null;
