@@ -86,7 +86,7 @@
     }
 
     keepMarkerSetAcrossReloads(MARKER_SET_ID);
-    let toggle = createToggleMarkerSet();
+    const toggle = createToggleMarkerSet();
 
     function currentMapIdentities() {
         const map = mapViewer.map;
@@ -200,17 +200,8 @@
         return response.json();
     }
 
-    async function loadModel(modelId, dimension) {
-        const cached = modelCache.get(modelId);
-        if (
-            cached &&
-            !(cached.kind === "voxel" && Date.now() >= cached.retryAt)
-        ) {
-            return cached;
-        }
-
-        if (modelRequests.has(modelId)) return modelRequests.get(modelId);
-
+    // Only called by ensureModelLoad, which already skips cached and in-flight models.
+    function loadModel(modelId, dimension) {
         const request = (async () => {
             try {
                 const prbmUrl =
@@ -281,44 +272,27 @@
             byBlock.get(block.block).push(block);
         }
 
-        if (typeof THREE.InstancedMesh === "function") {
-            const matrix = new THREE.Matrix4();
-
-            byBlock.forEach((blocks, blockId) => {
-                const mesh = new THREE.InstancedMesh(
-                    sharedCubeGeometry,
-                    materialForBlock(blockId),
-                    blocks.length
-                );
-
-                blocks.forEach((block, index) => {
-                    matrix.makeTranslation(
-                        block.x + 0.5,
-                        block.y + 0.5,
-                        block.z + 0.5
-                    );
-                    mesh.setMatrixAt(index, matrix);
-                });
-
-                mesh.instanceMatrix.needsUpdate = true;
-                mesh.frustumCulled = false;
-                group.add(mesh);
-            });
-
-            return group;
-        }
+        const matrix = new THREE.Matrix4();
 
         byBlock.forEach((blocks, blockId) => {
-            const material = materialForBlock(blockId);
-            blocks.forEach(block => {
-                const mesh = new THREE.Mesh(sharedCubeGeometry, material);
-                mesh.position.set(
+            const mesh = new THREE.InstancedMesh(
+                sharedCubeGeometry,
+                materialForBlock(blockId),
+                blocks.length
+            );
+
+            blocks.forEach((block, index) => {
+                matrix.makeTranslation(
                     block.x + 0.5,
                     block.y + 0.5,
                     block.z + 0.5
                 );
-                group.add(mesh);
+                mesh.setMatrixAt(index, matrix);
             });
+
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.frustumCulled = false;
+            group.add(mesh);
         });
 
         return group;
@@ -523,7 +497,6 @@
             console.warn("[SableSubLevels] unable to calculate PRBM bounds", error);
         }
 
-        mesh.userData.sableSubLevelPrbm = true;
         return mesh;
     }
 
@@ -538,7 +511,6 @@
         );
 
         group.add(mesh);
-        group.userData.sableSubLevelFallback = true;
         return group;
     }
 
@@ -752,6 +724,8 @@
         return () => subscribers.delete(callback);
     }
 
+    let retryDelay = 1000;
+
     function connect() {
         const source = new EventSource(`${host}/sublevelsLive`);
 
@@ -793,7 +767,6 @@
 
         return source;
     }
-    let retryDelay = 1000;
 
     // Draw the overlay after BlueMap has drawn the map, every frame, unless a
     // host script has taken over (hostRendered = true).
@@ -903,11 +876,9 @@
 
     window.SableSubLevelOverlay = {
         scene,
-        get toggle() {
-            return toggle;
-        },
+        /** BlueMap marker set that switches the overlay on and off (`.visible`). */
+        toggle,
         animate,
-        syncRenderables,
         optimizationStats,
         subscribe,
         /** True if a sub-level in this dimension belongs on the map shown now. */

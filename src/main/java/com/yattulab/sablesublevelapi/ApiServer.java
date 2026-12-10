@@ -1,6 +1,7 @@
 package com.yattulab.sablesublevelapi;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.yattulab.sablesublevelapi.model.SubLevelData;
 import com.yattulab.sablesublevelapi.model.SubLevelModelData;
@@ -205,7 +206,7 @@ final class ApiServer {
     // ---- helpers ----
 
     /** Contexts match by prefix; answer 404 for anything but the exact path. */
-    private com.sun.net.httpserver.HttpHandler exact(String path, com.sun.net.httpserver.HttpHandler handler) {
+    private HttpHandler exact(String path, HttpHandler handler) {
         return exchange -> {
             if (!path.equals(exchange.getRequestURI().getPath())) {
                 sendJson(exchange, 404, Map.of("error", "not found"));

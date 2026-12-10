@@ -130,6 +130,9 @@ Everything goes into `sable-sublevels-config.js`. All of it is optional except t
 
 - `subscribe(callback)`: receive every live update without opening another connection.
 - `scene`, `animate()`: the Three.js scene and the per-frame pose interpolation.
+- `toggle`: the marker-menu entry; don't draw `scene` while `toggle.visible` is `false`.
+- `throughTerrain()`: whether `SABLE_SUBLEVELS_THROUGH_TERRAIN` asks for drawing on top of the terrain.
+- `matchesCurrentMap(dimension)`: whether sub-levels in that dimension belong on the map shown now.
 - `hostRendered`: the overlay draws itself after BlueMap every frame. A script that already renders
   its own overlays can set this to `true`, call `animate()` and render `scene` in its own pass
   (for example before clearing the depth buffer for through-terrain overlays).

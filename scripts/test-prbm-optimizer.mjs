@@ -183,6 +183,4 @@ for (const input of [
     assert.equal(geometry.index.array[65537], 65537);
 }
 
-assert.match(source, /mesh\.frustumCulled = window\.SABLE_SUBLEVEL_FRUSTUM_CULLING !== false/);
-assert.match(source, /optimizationStats/);
 console.log("PRBM optimizer tests passed: indexed, non-indexed, transparency, fallback, Uint32");

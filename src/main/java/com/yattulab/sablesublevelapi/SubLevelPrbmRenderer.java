@@ -26,10 +26,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -137,10 +138,6 @@ public final class SubLevelPrbmRenderer {
         }
     }
 
-    public static void clearCache() {
-        CACHE.clear();
-    }
-
     private static @Nullable BmMap findMap(String dimension) {
         if (MAPS.isEmpty()) {
             return null;
@@ -246,7 +243,8 @@ public final class SubLevelPrbmRenderer {
         private int z;
 
         ModelBlockAccess(SubLevelModelData model) {
-            this.blocks = new ConcurrentHashMap<>(Math.max(16, model.blockCount * 2));
+            // Only read under RENDER_LOCK, so a plain map is enough.
+            this.blocks = new HashMap<>(Math.max(16, model.blockCount * 2));
 
             for (SubLevelBlockData block : model.blocks) {
                 Map<String, String> properties =
@@ -336,7 +334,7 @@ public final class SubLevelPrbmRenderer {
         private final int maxEntries;
         private final long maxBytes;
         private long bytes;
-        private final java.util.LinkedHashMap<String, byte[]> entries = new java.util.LinkedHashMap<>(64, 0.75f, true);
+        private final LinkedHashMap<String, byte[]> entries = new LinkedHashMap<>(64, 0.75f, true);
 
         PrbmCache(int maxEntries, long maxBytes) {
             this.maxEntries = maxEntries;

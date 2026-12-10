@@ -40,6 +40,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public final class SubLevelTracker {
     /** Without the block-change hook, re-read every sub-level's blocks this often. */
@@ -60,8 +64,8 @@ public final class SubLevelTracker {
     private static final long MAX_SNAPSHOT_AGE_MS = 30_000L;
 
     /** Writes the registry file off the server thread, one write at a time. */
-    private static final java.util.concurrent.ExecutorService SAVE_THREAD =
-            java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+    private static final ExecutorService SAVE_THREAD =
+            Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "sablesublevelapi-save");
                 thread.setDaemon(true);
                 return thread;
@@ -81,8 +85,6 @@ public final class SubLevelTracker {
     private static Path registryPath;
     private static boolean dirty;
     private static boolean sableAvailable;
-    private static Class<?> subLevelContainerClass;
-    private static Class<?> serverSubLevelContainerClass;
     private static Class<?> subLevelObserverClass;
     private static MethodHandle getContainerHandle;
     private static MethodHandle getAllSubLevelsHandle;
@@ -159,7 +161,7 @@ public final class SubLevelTracker {
                     UUID id = (UUID) invoke(subLevel, "getUniqueId");
                     if (id == null) continue;
 
-                    SubLevelModelData model = getOrBuildModel(level, subLevel, id, now);
+                    SubLevelModelData model = getOrBuildModel(subLevel, id, now);
                     if (model == null || model.blocks == null || model.blocks.isEmpty()) {
                         continue;
                     }
@@ -246,7 +248,7 @@ public final class SubLevelTracker {
     /** Waits for pending writes; call when the server stops. */
     public static void flush() {
         try {
-            SAVE_THREAD.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
+            SAVE_THREAD.submit(() -> { }).get(30, TimeUnit.SECONDS);
         } catch (Exception e) {
             SableSubLevelApiMod.LOGGER.warn("Timed out waiting for the sub-level registry to be written", e);
         }
@@ -275,9 +277,9 @@ public final class SubLevelTracker {
         }
 
         try {
-            subLevelContainerClass =
+            Class<?> subLevelContainerClass =
                     Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer");
-            serverSubLevelContainerClass =
+            Class<?> serverSubLevelContainerClass =
                     Class.forName("dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer");
             subLevelObserverClass =
                     Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelObserver");
@@ -364,7 +366,6 @@ public final class SubLevelTracker {
     }
 
     private static SubLevelModelData getOrBuildModel(
-            ServerLevel level,
             Object subLevel,
             UUID id,
             long now
@@ -692,11 +693,11 @@ public final class SubLevelTracker {
      * through reflection; looking each method up once instead of scanning
      * getMethods() on every call keeps the per-tick cost low.
      */
-    private static final ClassValue<java.util.concurrent.ConcurrentHashMap<String, Method>> METHODS =
+    private static final ClassValue<ConcurrentHashMap<String, Method>> METHODS =
             new ClassValue<>() {
                 @Override
-                protected java.util.concurrent.ConcurrentHashMap<String, Method> computeValue(Class<?> type) {
-                    return new java.util.concurrent.ConcurrentHashMap<>();
+                protected ConcurrentHashMap<String, Method> computeValue(Class<?> type) {
+                    return new ConcurrentHashMap<>();
                 }
             };
 
