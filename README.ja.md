@@ -106,7 +106,7 @@ BlueMap を HTTPS で配信しているときは、この API も HTTPS で届�
 - `toggle`: マーカーメニューの表示切り替えです。`toggle.visible` が `false` のときは描かないでください。
 - `throughTerrain()`: `SABLE_SUBLEVELS_THROUGH_TERRAIN` の設定に従い、地形の手前に描くべきかを返します。
 - `matchesCurrentMap(dimension)`: そのディメンションの sub-level を、いま表示している地図に出すべきかを返します。
-- `hostRendered`: 通常、`sublevels.js` は毎フレーム、BlueMap が地図を描いたあとに sub-level を描きます。自前のオーバーレイを描く処理を持っているスクリプトは、これを `true` にし、`animate()` を呼んで、自分の描画の中で `scene` を描けます。地形の手前に出すオーバーレイのために深度バッファを消す前に描く、といった順番を自分で決められます。
+- `hostRendered`: 通常、`sublevels.js` は BlueMap が地図を描くたびに、そのすぐあとで sub-level を描きます。BlueMap に毎フレームの描画を頼むのは、sub-level が動いている間だけです。自前のオーバーレイを描く処理を持っているスクリプトは、これを `true` にし、`animate()` を呼んで、自分の描画の中で `scene` を描けます。地形の手前に出すオーバーレイのために深度バッファを消す前に描く、といった順番を自分で決められます。
 
 ## PRBM の描画回数を減らす処理
 

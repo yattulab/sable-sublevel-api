@@ -178,14 +178,17 @@
         const set = root.markerSets.get(MARKER_SET_ID);
         if (set?.visible && motions.size > 0) {
             const now = performance.now();
+            let moving = false;
             motions.forEach(motion => {
                 const marker = set.markers.get(motion.markerId);
                 if (!marker) return;
                 const p = positionAt(motion, now);
                 marker.position.set(p.x, p.y + LABEL_OFFSET_Y, p.z);
+                if (now < motion.endTime) moving = true;
             });
-            // HTML markers are only repositioned when BlueMap draws a frame.
-            mapViewer.redraw?.();
+            // HTML markers are only repositioned when BlueMap draws a frame, which it
+            // does at least every 50 ms; ask for every frame only while one moves.
+            if (moving) mapViewer.redraw?.();
         }
         requestAnimationFrame(animate);
     }

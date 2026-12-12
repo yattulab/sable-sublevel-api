@@ -643,6 +643,7 @@
     function updateLiveStates(data) {
         const now = performance.now();
         const seen = new Set();
+        let moved = false;
 
         for (const item of data) {
             seen.add(item.id);
@@ -674,6 +675,11 @@
                 endTime: previous && item.loaded ? now + 200 : now,
             });
 
+            if (previous && (!startPosition.equals(endPosition) ||
+                    !startQuaternion.equals(endQuaternion) || !startScale.equals(endScale))) {
+                moved = true;
+            }
+
             ensureModelLoad(item);
         }
 
@@ -682,6 +688,10 @@
         }
 
         syncRenderables();
+
+        // BlueMap draws at least every 50 ms anyway; a redraw makes it draw every
+        // frame for the next second, so a moving sub-level glides instead of stepping.
+        if (moved && toggle.visible) mapViewer.redraw?.();
     }
 
     function syncRenderables() {
@@ -804,9 +814,11 @@
         return source;
     }
 
-    // Draw the overlay after BlueMap has drawn the map, every frame, unless a
-    // host script has taken over (hostRendered = true).
-    function renderLoop() {
+    // Draw the overlay right after BlueMap has drawn the map, in the same frame:
+    // BlueMap clears the canvas in render(), so drawing at any other time would be
+    // wiped or smear over an old frame. A host script can take over drawing
+    // (hostRendered = true).
+    function drawOverlay() {
         const overlay = window.SableSubLevelOverlay;
         if (overlay && !overlay.hostRendered && toggle.visible) {
             animate();
@@ -814,27 +826,15 @@
             if (window.SABLE_SUBLEVELS_THROUGH_TERRAIN === true) renderer.clearDepth();
             renderer.render(scene, camera);
         }
-        requestAnimationFrame(renderLoop);
     }
 
-    // BlueMap only redraws the map while something changes. Moving sub-levels
-    // need a fresh frame every time, or the overlay would smear over old frames,
-    // so report "changed just now" while there is something of ours to show.
-    // Another overlay script may already have hooked this property; chain to it.
-    try {
-        const previous = Object.getOwnPropertyDescriptor(mapViewer, "lastRedrawChange");
-        let stored = mapViewer.lastRedrawChange;
-        const read = () => previous?.get ? previous.get.call(mapViewer) : stored;
-        Object.defineProperty(mapViewer, "lastRedrawChange", {
-            configurable: true,
-            get: () => (toggle.visible && objects.size > 0) ? Date.now() : read(),
-            set: value => {
-                if (previous?.set) previous.set.call(mapViewer, value);
-                else stored = value;
-            },
-        });
-    } catch (error) {
-        console.warn("[SableSubLevels] could not keep BlueMap redrawing", error);
+    function installRenderHook() {
+        const renderMap = mapViewer.render;
+        mapViewer.render = function (...args) {
+            const result = renderMap.apply(this, args);
+            drawOverlay();
+            return result;
+        };
     }
 
     // Put the marker set back if BlueMap removed it while reloading markers.
@@ -926,6 +926,6 @@
     };
 
     connect();
-    renderLoop();
+    installRenderHook();
     console.log("[SableSubLevels] overlay started");
 })();
