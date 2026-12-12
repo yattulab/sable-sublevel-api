@@ -150,6 +150,13 @@
                 marker = new BlueMap.HtmlMarker(markerId);
                 set.add(marker);
             }
+            // Rebuilding the marker re-creates its HTML; animate() moves it.
+            const key = `${name}\n${index}\n${maxDistance}`;
+            if (marker.__sableLabelKey === key) {
+                wanted.set(markerId, id);
+                return;
+            }
+            marker.__sableLabelKey = key;
             marker.updateFromData({
                 position: { x: from.x, y: from.y + LABEL_OFFSET_Y, z: from.z },
                 label: name,
