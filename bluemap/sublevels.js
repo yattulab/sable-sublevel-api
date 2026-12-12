@@ -477,6 +477,8 @@
         }
 
         const mesh = new THREE.Mesh(model.geometry, material);
+        // The geometry belongs to modelCache; only a material made here is ours.
+        if (material !== map?.hiresMaterial) mesh.userData.ownsMaterial = true;
 
         // PRBM vertices (including Sable's pivot offset) are in local space.
         // Three.js automatically transforms this sphere with the live world
@@ -510,8 +512,35 @@
             })
         );
 
+        mesh.userData.ownsGeometry = true;
+        mesh.userData.ownsMaterial = true;
         group.add(mesh);
         return group;
+    }
+
+    // Free what a renderable built for itself. Cached PRBM geometry, BlueMap's
+    // material and the shared voxel cube/materials stay; releaseUnusedModels frees those.
+    function disposeRenderable(object) {
+        object.traverse(child => {
+            if (child.isInstancedMesh) child.dispose();
+            if (child.userData.ownsGeometry) child.geometry?.dispose();
+            if (child.userData.ownsMaterial) child.material?.dispose?.();
+        });
+    }
+
+    // Drop cached models that no sub-level shows or wants any more. A sub-level gets
+    // a new modelId whenever its blocks change, so without this every edit would
+    // keep the previous model (and its GPU buffers) until the page is closed.
+    function releaseUnusedModels() {
+        const used = new Set();
+        liveStates.forEach(state => used.add(state.data.modelId));
+        objects.forEach(root => used.add(root.userData.modelId));
+
+        modelCache.forEach((model, modelId) => {
+            if (used.has(modelId) || modelRequests.has(modelId)) return;
+            if (model?.kind === "prbm") model.geometry.dispose();
+            modelCache.delete(modelId);
+        });
     }
 
     function buildRenderableModel(model) {
@@ -544,7 +573,9 @@
         }
 
         while (root.children.length) {
-            root.remove(root.children[0]);
+            const child = root.children[0];
+            root.remove(child);
+            disposeRenderable(child);
         }
 
         root.add(replacement);
@@ -603,10 +634,9 @@
                 if (state.data.modelId !== item.modelId) return;
 
                 const root = objects.get(id);
-                if (root && root.userData.modelId === item.modelId) {
-                    replaceRenderableModel(root, item.modelId);
-                }
+                if (root) replaceRenderableModel(root, item.modelId);
             });
+            releaseUnusedModels();
         });
     }
 
@@ -667,7 +697,10 @@
             if (!root) {
                 root = createRenderable(item);
                 objects.set(id, root);
-            } else if (root.userData.modelId !== item.modelId) {
+            } else if (root.userData.modelId !== item.modelId &&
+                    modelCache.has(item.modelId)) {
+                // Otherwise keep showing the previous model until the new one has
+                // loaded; ensureModelLoad swaps it in then.
                 replaceRenderableModel(root, item.modelId);
             }
         });
@@ -675,8 +708,11 @@
         objects.forEach((root, id) => {
             if (wanted.has(id)) return;
             scene.remove(root);
+            disposeRenderable(root);
             objects.delete(id);
         });
+
+        releaseUnusedModels();
     }
 
     function refreshMaterialsForCurrentMap() {
