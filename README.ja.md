@@ -61,6 +61,8 @@ Sable は別々に物理演算されて動くブロックのまとまりを sub-
 4. `config/bluemap/webapp.conf` の `scripts` に `sable-sublevels-bootstrap.js` を足します。
 5. サーバーを再起動し、BlueMap を読み込み直します。マーカーのメニューに「Sable sub-levels」と「Sable sub-level names」が出ます。
 
+あとでスクリプトを更新したときは、`webapp.conf` の `sable-sublevels-bootstrap.js` にバージョンを付けるか、上げます（`sable-sublevels-bootstrap.js?v=2`）。このファイルは同じバージョンを、自分が読み込むファイルにも付けます。そのためブラウザはキャッシュに残った古いファイルを使わずに新しいファイルを取り直します。
+
 BlueMap を HTTPS で配信しているときは、この API も HTTPS で届くようにします（8081 番の前にリバースプロキシかトンネルを置きます）。HTTP のままだと、ブラウザが API への接続を止めます。
 
 ## アクセスの制限

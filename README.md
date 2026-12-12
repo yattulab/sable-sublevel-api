@@ -83,6 +83,10 @@ is kept in `world/data/sablesublevelapi-sublevels.json` across restarts.
 5. Restart the server and reload BlueMap. "Sable sub-levels" and "Sable sub-level names" appear in the
    marker menu.
 
+When you update the scripts later, add or raise a version on the loader in `webapp.conf`
+(`sable-sublevels-bootstrap.js?v=2`). The loader passes it on to the files it loads, so browsers fetch the
+new files instead of a cached copy.
+
 If BlueMap is served over HTTPS, the API has to be reachable over HTTPS as well (a reverse proxy or a
 tunnel in front of port 8081), or browsers will block it.
 

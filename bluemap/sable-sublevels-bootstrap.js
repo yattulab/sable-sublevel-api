@@ -12,11 +12,17 @@
     if (window.__sableSubLevelsBootstrapStarted) return;
     window.__sableSubLevelsBootstrapStarted = true;
 
-    const base = new URL(".", document.currentScript?.src ?? window.location.href);
+    const self = document.currentScript?.src ?? window.location.href;
+    const base = new URL(".", self);
+    // A version on this file's URL (sable-sublevels-bootstrap.js?v=2 in webapp.conf)
+    // is passed on to the files it loads, so raising it refreshes cached copies.
+    const version = new URL(self).searchParams.get("v");
 
     function load(fileName, { optional = false } = {}) {
         return new Promise((resolve, reject) => {
-            const url = new URL(fileName, base).href;
+            const versioned = new URL(fileName, base);
+            if (version) versioned.searchParams.set("v", version);
+            const url = versioned.href;
             if ([...document.scripts].some(script => script.src === url)) {
                 resolve();
                 return;
